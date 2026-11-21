@@ -23,7 +23,6 @@ add_executable(piper_exe src/cpp/main.cpp)
 add_executable(test_piper src/cpp/test.cpp)
 
 # NOTE: external project prefix are shortened because of path length restrictions on Windows
-# NOTE: onnxruntime is pulled from piper-phonemize
 
 # ---- fmt ---
 
@@ -62,11 +61,34 @@ endif()
 
 if(NOT DEFINED PIPER_PHONEMIZE_DIR)
   set(PIPER_PHONEMIZE_DIR "${CMAKE_CURRENT_BINARY_DIR}/pi")
+
+  set(onnxruntime_args)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+      set(onnxruntime_rid linux-x64)
+    elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+      set(onnxruntime_rid linux-arm64)
+    endif()
+    if(onnxruntime_rid)
+      include(cmake/OnnxRuntime.cmake)
+      stage_onnxruntime("${onnxruntime_rid}" onnxruntime_dir)
+      set(onnxruntime_args "-DONNXRUNTIME_DIR:PATH=${onnxruntime_dir}")
+      install(FILES "${onnxruntime_dir}/package/LICENSE.txt"
+                    "${onnxruntime_dir}/package/ThirdPartyNotices.txt"
+              DESTINATION share/licenses/onnxruntime)
+    endif()
+  endif()
   ExternalProject_Add(
     piper_phonemize_external
     PREFIX "${CMAKE_CURRENT_BINARY_DIR}/p"
-    URL "https://github.com/shaunren/piper-phonemize/archive/refs/heads/pic.zip"
+    URL "https://codeload.github.com/shaunren/piper-phonemize/zip/5ecbb9b59abcffe03a9775ae82491c9ac5037f4d"
+    DOWNLOAD_NAME "piper-phonemize.zip"
+    URL_HASH SHA256=cd89aff6c3728776ffbf382bd6574876cc67d13402140fc5e3ec8c2bc813335f
+    TLS_VERIFY ON
     CMAKE_ARGS -DCMAKE_INSTALL_PREFIX:PATH=${PIPER_PHONEMIZE_DIR}
+               -DCMAKE_CXX_STANDARD=17
+               -DCMAKE_CXX_STANDARD_REQUIRED=ON
+               ${onnxruntime_args}
   )
   add_dependencies(piper piper_phonemize_external)
   add_dependencies(test_piper piper_phonemize_external)
